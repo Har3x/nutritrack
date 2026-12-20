@@ -57,7 +57,15 @@ function queryVariants(q){
  return aliases[normalized]||[q];
 }
 function mapOFF(p){const z=p.nutriments||{},x=blank();const pairs={kcal:['energy-kcal_100g','energy-kcal'],protein:['proteins_100g'],carbs:['carbohydrates_100g'],fat:['fat_100g'],fiber:['fiber_100g'],saturatedFat:['saturated-fat_100g'],sugars:['sugars_100g'],sodium:['sodium_100g'],salt:['salt_100g'],zinc:['zinc_100g'],magnesium:['magnesium_100g'],calcium:['calcium_100g'],iron:['iron_100g'],potassium:['potassium_100g'],phosphorus:['phosphorus_100g'],vitaminC:['vitamin-c_100g'],vitaminD:['vitamin-d_100g'],vitaminB12:['vitamin-b12_100g'],vitaminA:['vitamin-a_100g'],vitaminE:['vitamin-e_100g'],vitaminK:['vitamin-k_100g'],folate:['folates_100g'],copper:['copper_100g'],selenium:['selenium_100g'],manganese:['manganese_100g']};Object.entries(pairs).forEach(([k,keys])=>{for(const key of keys){if(z[key]!=null){let v=Number(z[key]);if(k==='sodium')v*=1000;x[k]=v;break}}});if(x.kcal==null&&z['energy-kj_100g'])x.kcal=Number(z['energy-kj_100g'])/4.184;return {name:p.product_name_it||p.product_name||p.generic_name||'Prodotto senza nome',nutrients:x,source:'Open Food Facts',id:'off-'+p.code}}
+function isCompositeMeal(text){
+ const q=text.toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ return /\b(pasta|spaghetti|penne|fusilli|rigatoni|maccheroni|riso|risotto|arista|lonza|maiale|pollo)\b/.test(q) && /\b(al|alla|allo|con|e|in|con poco|con tanto|con abbondante)\b|pomodor|sugo|passata|pesto|parmigian|grana|formagg|patat|arrosto|in bianco/.test(q);
+}
 async function searchFood(q){
+ if(isCompositeMeal(q)){
+  $('searchResults').innerHTML='<div class="status-msg recipe-hint"><strong>Questo sembra un piatto composto.</strong><br>Per evitare di proporti confezioni di sugo al posto della ricetta, usa “Crea ricetta dal testo”. La ricetta verrà scomposta in ingredienti e potrai controllare le quantità.</div>';
+  return;
+ }
  $('searchResults').innerHTML='<div class="status-msg">Ricerca in corso nei database…</div>';
  const results=[];
  try{
@@ -67,7 +75,7 @@ async function searchFood(q){
  const key=state.usdaKey||'DEMO_KEY';
  for(const term of queryVariants(q).slice(0,2)){
   try{
-   const r=await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(term)}&pageSize=12&dataType=Foundation,SR%20Legacy,Survey`);
+   const r=await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(term)}&pageSize=12&dataType=Foundation,SR%20Legacy,Survey%20(FNDDS)`);
    if(r.ok){const d=await r.json();(d.foods||[]).forEach(f=>results.push(mapUSDA(f)))}
    else if(r.status===429){$('searchResults').innerHTML='<div class="status-msg error">Limite temporaneo della banca dati USDA raggiunto. Riprova più tardi o configura una chiave API personale gratuita nelle impostazioni.</div>';return;}
   }catch(e){}
@@ -75,7 +83,7 @@ async function searchFood(q){
  const seen=new Set();
  const unique=results.filter(f=>{const k=(f.id||f.name).toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
  unique.sort((a,b)=>{const score=f=>(f.nutrients.kcal!=null?2:0)+(f.nutrients.protein!=null?1:0)+(f.nutrients.carbs!=null?1:0)+(f.nutrients.fat!=null?1:0)+(Object.values(f.nutrients).filter(v=>v!=null).length/100);return score(b)-score(a)});
- $('searchResults').innerHTML=unique.length?unique.slice(0,16).map((f,i)=>{const have=Object.values(f.nutrients).filter(v=>v!=null).length;const macros=['kcal','protein','carbs','fat','fiber'].filter(k=>f.nutrients[k]!=null).length;return `<div class="result-item"><div><strong>${esc(f.name)}</strong><small>${esc(f.source)} · ${macros}/5 valori base · ${have}/${Object.keys(blank()).length} nutrienti disponibili per 100 g</small></div><button data-result="${i}">Seleziona</button></div>`}).join(''):'<div class="status-msg">Nessun risultato affidabile trovato per “'+esc(q)+'”. Prova una descrizione più semplice. Per piatti composti svilupperemo la funzione ricetta con ingredienti e quantità, senza attribuire valori inventati.</div>';
+ $('searchResults').innerHTML=unique.length?unique.slice(0,16).map((f,i)=>{const have=Object.values(f.nutrients).filter(v=>v!=null).length;const macros=['kcal','protein','carbs','fat','fiber'].filter(k=>f.nutrients[k]!=null).length;return `<div class="result-item"><div><strong>${esc(f.name)}</strong><small>${esc(f.source)} · ${macros}/5 valori base · ${have}/${Object.keys(blank()).length} nutrienti disponibili per 100 g</small></div><button data-result="${i}">Seleziona</button></div>`}).join(''):'<div class="status-msg">Nessun risultato affidabile trovato per “'+esc(q)+'”.</div>';
  window.searchResults=unique;$('searchResults').querySelectorAll('[data-result]').forEach(b=>b.addEventListener('click',()=>openFood(unique[Number(b.dataset.result)])));
 }
 function openFood(food){state.selected=food;$('modalFoodName').textContent=food.name;const available=Object.values(food.nutrients).filter(v=>v!=null).length;const base=['kcal','protein','carbs','fat','fiber'].filter(k=>food.nutrients[k]!=null).length;$('modalFoodSource').textContent='Fonte: '+food.source+' · per 100 g · '+base+'/5 valori base e '+available+'/'+Object.keys(blank()).length+' nutrienti disponibili. I dati mancanti resteranno segnalati, non saranno considerati zero.';$('gramsInput').value=100;updatePreview();$('foodModal').classList.remove('hidden')}
@@ -83,29 +91,36 @@ function updatePreview(){if(!state.selected)return;const f=state.selected.nutrie
 function addSelected(){const grams=Number($('gramsInput').value);if(!grams||grams<=0||grams>5000){alert('Inserisci una quantità valida tra 1 e 5000 grammi.');return}state.foods.push({...state.selected,grams,meal:$('mealSelect').value,addedAt:Date.now()});$('foodModal').classList.add('hidden');state.selected=null;render()}
 async function lookupBarcode(code){$('searchResults').innerHTML='<div class="status-msg">Ricerca codice a barre…</div>';try{const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);const d=await r.json();if(d.status===1)openFood(mapOFF(d.product));else $('searchResults').innerHTML='<div class="status-msg">Prodotto non trovato nel database.</div>'}catch(e){$('searchResults').innerHTML='<div class="status-msg error">Errore di connessione. Riprova.</div>'}}
 
-// Prima versione del compositore: regole locali trasparenti + valori ingredienti USDA.
-// Non è un modello AI generativo: evita costi e chiavi API esposte, ma copre solo ricette riconosciute.
+// Compositore ricette: regole locali trasparenti + valori ingredienti USDA.
+// Non è un modello AI generativo: copre esplicitamente le preparazioni riconosciute.
 let recipeDraft=[];let recipeOriginal='';
 function inferRecipe(text){
- const q=text.toLocaleLowerCase('it-IT');const rows=[];
+ const q=text.toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+ const rows=[];
  const add=(name,query,grams,role)=>rows.push({name,query,grams,role,food:null});
  const amount=(re,def)=>{const m=q.match(re);return m?Number(m[1].replace(',','.')):def};
- const explicitPasta=amount(/(\d+(?:[.,]\d+)?)\s*g\s*(?:di\s*)?(?:pasta|spaghetti|penne)/,null);
- const explicitRice=amount(/(\d+(?:[.,]\d+)?)\s*g\s*(?:di\s*)?riso/,null);
- if(/pasta|spaghetti|penne|fusilli|rigatoni|maccheroni/.test(q)){
-  add('Pasta cotta','spaghetti cooked',explicitPasta??200,'base');
-  if(/pomodor|sugo|passata/.test(q)){
-   let tomato=/pochissimo|pochissima|appena|leggerissimo|leggerissima|poco|poca|leggero|leggera/.test(q)?30:/tanto|tanta|abbondante|molto|molta/.test(q)?150:80;
-   tomato=amount(/(\d+(?:[.,]\d+)?)\s*g\s*(?:di\s*)?(?:pomodoro|passata|sugo)/,tomato);
-   add('Pomodoro / salsa di pomodoro','tomato sauce canned',tomato,'condiment');
-  }
-  if(!/senza\s+olio|no\s+olio/.test(q))add('Olio extravergine (stima)','olive oil',amount(/(\d+(?:[.,]\d+)?)\s*g\s*(?:di\s*)?olio/,/filo|poco|leggero/.test(q)?5:7),'condiment');
-  if(/parmigian|grana|formaggio/.test(q))add('Parmigiano','parmesan cheese',amount(/(\d+(?:[.,]\d+)?)\s*g\s*(?:di\s*)?(?:parmigiano|grana|formaggio)/,10),'condiment');
- }else if(/riso/.test(q)){
-  add('Riso cotto','white rice cooked',explicitRice??200,'base');
-  if(/pomodor|sugo/.test(q))add('Pomodoro / salsa','tomato sauce canned',/poco|legger/.test(q)?30:/abbondante|tanto|molto/.test(q)?150:80,'condiment');
-  if(!/senza\s+olio/.test(q))add('Olio (stima)','olive oil',5,'condiment');
- }else if(/arista|lonza|maiale/.test(q)){
+ const explicit=(kind)=>{const a=amount(new RegExp('(\\d+(?:[.,]\\d+)?)\\s*g\\s*(?:di\\s*)?(?:'+kind+')'),null);if(a!=null)return a;return amount(new RegExp('(?:'+kind+')\\s*(?:di\\s*)?(\\d+(?:[.,]\\d+)?)\\s*g'),null)};
+ const explicitPasta=explicit('pasta|spaghetti|penne|fusilli|rigatoni|maccheroni');
+ const explicitRice=explicit('riso');
+ const explicitTomato=explicit('pomodoro|passata|sugo');
+ const explicitOil=explicit('olio');
+ const explicitPesto=explicit('pesto');
+ const explicitCheese=explicit('parmigiano|grana|formaggio');
+ const qty=(found,def)=>found==null?def:found;
+ const little=/pochissimo|pochissima|appena|poco|poca|leggero|leggera|leggerissimo|leggerissima/.test(q);
+ const much=/tanto|tanta|abbondante|molto|molta/.test(q);
+ if(/\b(pasta|spaghetti|penne|fusilli|rigatoni|maccheroni)\b/.test(q)){
+  // Quantità esplicita rispettata; altrimenti porzione standard di pasta SECCA.
+  add('Pasta secca','spaghetti dry enriched',explicitPasta??80,'base');
+  if(/pomodor|sugo|passata/.test(q)) add('Pomodoro / passata','tomato sauce canned',qty(explicitTomato,little?30:much?150:80),'condiment');
+  if(/pesto/.test(q)) add('Pesto','pesto sauce',qty(explicitPesto,little?15:much?50:30),'condiment');
+  if(/parmigian|grana|formagg/.test(q)) add('Formaggio grattugiato','parmesan cheese grated',qty(explicitCheese,little?5:10),'condiment');
+  if(!/senza\s+olio|senza\s+condimento|no\s+olio/.test(q)) add('Olio extravergine (stima)','olive oil',qty(explicitOil,little?5:7),'condiment');
+ }else if(/\b(riso|risotto)\b/.test(q)){
+  add('Riso secco','white rice raw enriched',explicitRice??80,'base');
+  if(/pomodor|sugo|passata/.test(q))add('Pomodoro / passata','tomato sauce canned',little?30:much?150:80,'condiment');
+  if(!/senza\s+olio/.test(q))add('Olio extravergine (stima)','olive oil',little?5:7,'condiment');
+ }else if(/\b(arista|lonza|maiale)\b/.test(q)){
   add('Arista / lonza di maiale arrosto','pork loin roasted',amount(/(\d+(?:[.,]\d+)?)\s*g\s*(?:di\s*)?(?:arista|lonza|maiale)/,150),'base');
   if(/patat/.test(q))add('Patate arrosto','potatoes roasted',amount(/(\d+(?:[.,]\d+)?)\s*g\s*(?:di\s*)?patate/,150),'side');
  }
@@ -113,14 +128,46 @@ function inferRecipe(text){
 }
 async function fetchRecipeFood(query){
  const key=state.usdaKey||'DEMO_KEY';
- try{const r=await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(query)}&pageSize=8&dataType=Foundation,SR%20Legacy,Survey`);if(!r.ok)return null;const d=await r.json();const foods=(d.foods||[]).map(mapUSDA).filter(f=>f.nutrients.kcal!=null);foods.sort((a,b)=>Object.values(b.nutrients).filter(v=>v!=null).length-Object.values(a.nutrients).filter(v=>v!=null).length);return foods[0]||null}catch(e){return null}
+ const alternatives={
+  'spaghetti dry enriched':['spaghetti dry enriched','pasta dry enriched','macaroni dry enriched'],
+  'tomato sauce canned':['tomato sauce canned','tomato sauce no salt added','tomatoes crushed canned'],
+  'olive oil':['olive oil'],
+  'parmesan cheese grated':['cheese parmesan grated'],
+  'pesto sauce':['pesto sauce'],
+  'white rice raw enriched':['rice white long grain raw enriched','white rice raw'],
+  'pork loin roasted':['pork loin roasted'],
+  'potatoes roasted':['potatoes roasted']
+ };
+ const terms=alternatives[query]||[query];
+ let candidates=[];
+ for(const term of terms){
+  try{
+   const r=await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&query=${encodeURIComponent(term)}&pageSize=20&dataType=Foundation,SR%20Legacy,Survey%20(FNDDS)`);
+   if(r.status===429)throw new Error('RATE_LIMIT');
+   if(!r.ok)continue;
+   const d=await r.json();
+   (d.foods||[]).forEach(raw=>{const food=mapUSDA(raw);if(food.nutrients.kcal!=null)candidates.push({food,raw,term})});
+  }catch(e){if(e.message==='RATE_LIMIT')throw e;}
+  if(candidates.length)break;
+ }
+ if(!candidates.length)return null;
+ const tokens=query.toLowerCase().split(/\s+/).filter(t=>t.length>3);
+ candidates.sort((a,b)=>{
+  const rank=x=>{const name=(x.raw.description||'').toLowerCase();let s=Object.values(x.food.nutrients).filter(v=>v!=null).length/100;
+   if(query==='olive oil')s+=/olive oil/.test(name)?20:-20;
+   if(query==='spaghetti dry enriched')s+=(/spaghetti|pasta|macaroni/.test(name)?10:0)-(/cooked|boiled|prepared/.test(name)?12:0);
+   if(query==='tomato sauce canned')s+=(/tomato sauce|tomatoes, canned|tomato puree/.test(name)?10:0)-(/pasta sauce|arrabbiata|marinara|pizza sauce/.test(name)?8:0);
+   if(query==='pork loin roasted')s+=(/pork loin/.test(name)?10:0);
+   if(query==='potatoes roasted')s+=(/potato/.test(name)?10:0);
+   return s;};return rank(b)-rank(a);
+ });
+ return candidates[0].food;
 }
 async function startRecipe(){
  const text=$('foodSearch').value.trim();if(!text){$('recipeIntro').textContent='Scrivi prima il nome del piatto nel campo di ricerca.';$('recipeIngredients').innerHTML='';$('recipeModal').classList.remove('hidden');$('confirmRecipe').disabled=true;return}
  recipeOriginal=text;recipeDraft=inferRecipe(text);$('recipeTitle').textContent=text;$('recipeIntro').textContent='Sto interpretando il piatto e cercando i valori dei singoli ingredienti. Le quantità sono stime modificabili, non misurazioni.';$('recipeIngredients').innerHTML='<div class="status-msg">Ricerca ingredienti e valori nutrizionali…</div>';$('recipeQuality').textContent='';$('confirmRecipe').disabled=true;$('recipeModal').classList.remove('hidden');
  if(!recipeDraft.length){$('recipeIngredients').innerHTML='<div class="recipe-quality">Non riconosco ancora questa ricetta. In questa prima versione il compositore supporta piatti a base di pasta, riso e alcune preparazioni di maiale. Non verranno inventati valori.</div>';return}
- for(const item of recipeDraft)item.food=await fetchRecipeFood(item.query);
- renderRecipeDraft();
+ try{for(const item of recipeDraft)item.food=await fetchRecipeFood(item.query);renderRecipeDraft();}catch(e){$('recipeIngredients').innerHTML='<div class="status-msg error">Il database USDA ha temporaneamente raggiunto il limite di richieste. Attendi qualche minuto o inserisci una chiave API personale nelle impostazioni; la ricetta non è stata salvata.</div>';}
 }
 function renderRecipeDraft(){
  $('recipeIngredients').innerHTML=recipeDraft.map((x,i)=>`<div class="recipe-row"><div><strong>${esc(x.name)}</strong><small>${x.food?esc(x.food.name)+' · USDA':'Valori non reperiti: ingrediente da correggere'}</small></div><input type="number" min="1" max="2000" step="1" value="${x.grams}" data-recipe-grams="${i}" aria-label="Grammi ${esc(x.name)}"></div>`).join('');

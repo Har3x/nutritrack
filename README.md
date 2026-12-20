@@ -70,3 +70,27 @@ Nota: le varianti di ricerca aumentano la copertura ma non garantiscono che ogni
 - I valori vengono cercati per ingrediente in USDA FoodData Central e aggregati; se manca un ingrediente con energia disponibile, la ricetta non può essere confermata. I micronutrienti mancanti restano null.
 - Questo compositore usa regole locali trasparenti, non un modello AI generativo: non richiede un servizio a pagamento né espone una chiave AI. Il riconoscimento è limitato alle ricette supportate e non deve essere considerato una stima esatta della ricetta realmente preparata.
 - Per interpretare ricette libere in modo più ampio serve un backend sicuro collegato a un modello AI; un'API key non va inserita nel JavaScript pubblico del repository.
+
+
+## Versione 0.5 – correzione ricerca e composizione ricette
+
+- Separata chiaramente la ricerca del singolo alimento dalla composizione di un piatto: i piatti composti riconosciuti non vengono più presentati come se fossero prodotti confezionati di Open Food Facts.
+- Spostata l'azione di composizione vicino al campo di testo e chiarito quando usare ciascuna funzione.
+- Migliorato il riconoscimento di pasta al pomodoro, pasta con poco/tanto pomodoro, quantità espresse prima o dopo il nome dell'ingrediente, pasta al pesto, pasta con formaggio, riso al pomodoro e arista con patate.
+- Per la pasta e il riso, la porzione predefinita è espressa come peso secco; le quantità esplicite scritte dall'utente vengono rispettate. Il pomodoro viene stimato in modo diverso per “poco”, normale e “tanto”.
+- Migliorata la selezione delle voci USDA per ridurre il rischio di scegliere sughi diversi (ad esempio arrabbiata o ragù) come equivalenti della passata semplice.
+- Gestito il limite temporaneo USDA senza salvare una ricetta incompleta.
+- Aggiornata la cache PWA alla versione v5.
+
+### Limiti della versione 0.5
+
+Il compositore è basato su regole esplicite, non su un'intelligenza artificiale generativa. Non interpreta qualunque piatto o ogni frase possibile: per i piatti non riconosciuti segnala il limite invece di inventare una ricetta. I valori nutrizionali dipendono dalla voce effettivamente restituita da USDA FoodData Central e dalla disponibilità del servizio; la chiave demo può raggiungere i limiti di richiesta. Le grammature non specificate sono stime modificabili, non misurazioni del piatto realmente preparato.
+
+### Verifiche eseguite
+
+- Controllo sintattico JavaScript con Node.js.
+- Test automatici delle regole di interpretazione: pasta al pomodoro, poco/tanto pomodoro, quantità esplicite e distinzione tra alimento singolo e piatto composto.
+- Test della selezione degli ingredienti USDA con risposte simulate, senza attribuire tali risposte simulate ai dati reali del servizio.
+- Verifica che tutti gli identificativi HTML usati dal JavaScript siano presenti nella pagina.
+
+Non è stato possibile certificare in questa fase la disponibilità in tempo reale dell'API USDA né testare ogni browser/dispositivo.
