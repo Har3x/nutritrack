@@ -60,3 +60,13 @@ NutriTrack è uno strumento informativo, non un dispositivo medico e non sostitu
 - Aggiornata la cache del service worker: dopo il nuovo deploy l'app installata deve scaricare la nuova versione.
 
 Nota: le varianti di ricerca aumentano la copertura ma non garantiscono che ogni ricetta italiana esista nei database. I piatti composti non trovati dovranno essere gestiti con una funzione ricetta basata su ingredienti, quantità e fonti documentate; non verranno inventati valori nutrizionali.
+
+
+## Compositore ricette v0.4 (prima implementazione)
+
+- Aggiunta l'azione “Crea una ricetta dal testo inserito” per comporre alcuni pasti a partire da testo libero.
+- Prima copertura: pasta con pomodoro/sugo, pasta con formaggio, riso con pomodoro, arista/lonza e patate arrosto.
+- Le quantità dei condimenti vengono stimate in base a indicazioni come “poco”, “leggero”, “abbondante” e possono essere corrette prima del salvataggio. La quantità della pasta/riso è modificabile; se non specificata viene proposta una porzione cotta indicativa, non un peso di condimento fisso.
+- I valori vengono cercati per ingrediente in USDA FoodData Central e aggregati; se manca un ingrediente con energia disponibile, la ricetta non può essere confermata. I micronutrienti mancanti restano null.
+- Questo compositore usa regole locali trasparenti, non un modello AI generativo: non richiede un servizio a pagamento né espone una chiave AI. Il riconoscimento è limitato alle ricette supportate e non deve essere considerato una stima esatta della ricetta realmente preparata.
+- Per interpretare ricette libere in modo più ampio serve un backend sicuro collegato a un modello AI; un'API key non va inserita nel JavaScript pubblico del repository.
