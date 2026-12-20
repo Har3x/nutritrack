@@ -51,3 +51,12 @@ Aprire `http://localhost:8080`.
 6. Controlli di qualità e copertura dei micronutrienti, senza inventare valori mancanti.
 
 NutriTrack è uno strumento informativo, non un dispositivo medico e non sostituisce il parere di un professionista.
+
+## Correzioni versione 0.3
+
+- Corretto il mapping dei nutrienti USDA FoodData Central: i risultati dell'endpoint di ricerca espongono `nutrientId` e `value`, mentre la versione precedente leggeva solo la struttura dei dettagli (`nutrient.number` / `amount`). Questo poteva produrre schede quasi vuote anche quando il database restituiva nutrienti.
+- Aggiunte varianti di ricerca inglesi per alcuni nomi comuni italiani (es. pasta al pomodoro, arista, pasta in bianco, riso in bianco), includendo il tipo di dati Survey/FNDDS di USDA per aumentare le possibilità di trovare piatti composti.
+- I risultati mostrano quanti valori base e quanti nutrienti sono effettivamente disponibili. I valori assenti restano distinti dallo zero.
+- Aggiornata la cache del service worker: dopo il nuovo deploy l'app installata deve scaricare la nuova versione.
+
+Nota: le varianti di ricerca aumentano la copertura ma non garantiscono che ogni ricetta italiana esista nei database. I piatti composti non trovati dovranno essere gestiti con una funzione ricetta basata su ingredienti, quantità e fonti documentate; non verranno inventati valori nutrizionali.
