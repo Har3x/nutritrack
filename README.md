@@ -1,2 +1,53 @@
-# nutritrack
-Personal Nutrition Tracker
+# NutriTrack – PWA
+
+Diario nutrizionale installabile su iPhone e Android. Questa versione include ricerca alimenti tramite Open Food Facts e USDA FoodData Central, calcolo proporzionale per grammi, diario suddiviso per pasti, monitoraggio dei macro e micronutrienti, storico locale multi-giorno e esportazione CSV.
+
+## Avvio locale
+
+Serve un server HTTP (il service worker non funziona da `file://`). Dalla cartella del progetto:
+
+```bash
+python3 -m http.server 8080
+```
+
+Aprire `http://localhost:8080`.
+
+## Installazione su iPhone
+
+1. Pubblicare la cartella su un hosting HTTPS.
+2. Aprire l'indirizzo con Safari.
+3. Toccare Condividi → Aggiungi alla schermata Home.
+4. Aprire NutriTrack dalla nuova icona.
+
+## Funzionalità incluse
+
+- Ricerca alimenti su Open Food Facts e USDA FoodData Central.
+- Scanner barcode tramite fotocamera e ricerca manuale del codice.
+- Calcolo dei nutrienti per la quantità in grammi.
+- Macro, fibre, grassi saturi, zuccheri e 21 micronutrienti.
+- Distinzione tra valore zero e dato non disponibile.
+- Diario per colazione, pranzo, cena e spuntini; rimozione degli alimenti.
+- Storico locale multi-giorno, navigazione tra date e grafico degli ultimi sette giorni.
+- Esportazione del diario in CSV.
+- Dettatura vocale quando supportata dal browser.
+- Impostazione dell'obiettivo calorico e API key USDA facoltativa.
+
+## Limiti da conoscere
+
+- La fotografia consente per ora di caricare e visualizzare l'immagine, ma non riconosce automaticamente ingredienti o peso. Per questo serve un backend collegato a un modello AI e una conferma delle porzioni.
+- La dettatura converte la voce in testo, ma il testo non viene ancora trasformato automaticamente in più alimenti e grammature.
+- I dati sono conservati nel browser/dispositivo. Non c'è ancora account, backup o sincronizzazione cloud; cancellare i dati del browser può comportare la perdita del diario.
+- Open Food Facts dipende dalle informazioni presenti nella scheda del prodotto. USDA offre più dettagli per alcuni alimenti generici, ma non tutti i nutrienti sono disponibili per ogni voce.
+- L'API key USDA inserita nelle impostazioni è conservata localmente nel browser. Per una distribuzione pubblica è preferibile un backend che protegga la chiave.
+- Le quantità nutrizionali dipendono dalla corrispondenza scelta e dallo stato dell'alimento (crudo/cotto, marca, ricetta). Verificare sempre la voce corretta.
+
+## Prossimi sviluppi necessari per la versione completa
+
+1. Backend sicuro per le API e sincronizzazione/backup.
+2. Riconoscimento fotografico AI con stima delle porzioni da confermare.
+3. Interpretazione del testo/dettato in alimenti e grammature.
+4. Profili personali e obiettivi di macro/micronutrienti configurabili.
+5. Ricette e pasti composti, con gestione crudo/cotto e resa in cottura.
+6. Controlli di qualità e copertura dei micronutrienti, senza inventare valori mancanti.
+
+NutriTrack è uno strumento informativo, non un dispositivo medico e non sostituisce il parere di un professionista.
